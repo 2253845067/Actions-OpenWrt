@@ -29,7 +29,8 @@ git clone --depth=1 https://github.com/eamonxg/luci-theme-aurora.git package/yuq
 # 添加网络流量监控应用
 mkdir -p package/yuqi-package/others
 git clone --depth=1 https://github.com/timsaya/luci-app-bandix.git package/yuqi-package/others/luci-app-bandix
-git clone --depth=1 https://github.com/timsaya/openwrt-bandix.git package/yuqi-package/others/openwrt-bandix
+# 保留最近 10 条提交，便于 diy-part2.sh 在上游自动更新误写 null 版本号时自动回退
+git clone --depth=10 https://github.com/timsaya/openwrt-bandix.git package/yuqi-package/others/openwrt-bandix
 
 # 添加风扇控制插件
 git clone --depth=1 https://github.com/2253845067/luci-app-fancontrol.git package/yuqi-package/others/luci-app-fancontrol

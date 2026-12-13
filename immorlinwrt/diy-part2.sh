@@ -107,5 +107,43 @@ if [ -f "$NDISC6_DIR/Makefile" ]; then
     echo "qmodem: ndisc6 固定为 $NDISC6_VER，并使用仓库自带源码包（构建时不联网下载）"
 fi
 
+# --- openwrt-bandix ----------------------------------------------------------
+# 上游 timsaya/openwrt-bandix 的自动更新脚本多次把 PKG_VERSION /
+# RUST_BANDIX_VERSION 误写成 null（如 3b0f80a9、597145bb），导致下载
+# bandix-null-*.tar.gz 报 404。若检测到版本号异常，自动回退到最近一个
+# 版本号正常的提交（配合 diy-part1.sh 中的 --depth=10）。
+BANDIX_DIR="package/yuqi-package/others/openwrt-bandix"
+BANDIX_MK="$BANDIX_DIR/openwrt-bandix/Makefile"
+if [ -f "$BANDIX_MK" ]; then
+    bandix_ver_valid() {
+        local mk_content="$1"
+        local pkg_ver rust_ver
+        pkg_ver="$(printf '%s\n' "$mk_content" | sed -n 's/^PKG_VERSION:=//p' | tail -n 1 | tr -d '[:space:]')"
+        rust_ver="$(printf '%s\n' "$mk_content" | sed -n 's/^RUST_BANDIX_VERSION:=//p' | tail -n 1 | tr -d '[:space:]')"
+        [[ "$pkg_ver" =~ ^[0-9] ]] && [[ "$rust_ver" =~ ^[0-9] ]]
+    }
+
+    if ! bandix_ver_valid "$(cat "$BANDIX_MK")"; then
+        echo "::warning::检测到 openwrt-bandix Makefile 版本号异常，尝试自动回退到最近正常提交..."
+        bandix_good_commit=""
+        for commit in $(git -C "$BANDIX_DIR" rev-list HEAD); do
+            mk_blob="$(git -C "$BANDIX_DIR" show "$commit:openwrt-bandix/Makefile" 2>/dev/null || true)"
+            if [ -n "$mk_blob" ] && bandix_ver_valid "$mk_blob"; then
+                bandix_good_commit="$commit"
+                break
+            fi
+        done
+
+        if [ -n "$bandix_good_commit" ]; then
+            git -C "$BANDIX_DIR" checkout -q "$bandix_good_commit"
+            bandix_ver="$(sed -n 's/^PKG_VERSION:=//p' "$BANDIX_MK" | tail -n 1 | tr -d '[:space:]')"
+            echo "openwrt-bandix: 已自动回退至正常提交 ${bandix_good_commit:0:8} (版本 $bandix_ver)"
+        else
+            echo "::error::openwrt-bandix 未找到版本号正常的提交，请检查上游仓库 timsaya/openwrt-bandix"
+            exit 1
+        fi
+    fi
+fi
+
 # qmodem强制安装以覆盖现有的驱动程序/应用
 ./scripts/feeds install -a -f -p qmodem
